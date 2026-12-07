@@ -1,0 +1,15 @@
+build/
+build-*/
+dist/
+release/
+debug/
+Makefile*
+.qmake.stash
+*.o
+*.obj
+*.exe
+*.zip
+*.pro.user*
+CMakeLists.txt.user*
+.vs/
+.vscode/

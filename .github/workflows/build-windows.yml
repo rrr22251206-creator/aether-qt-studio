@@ -1,0 +1,48 @@
+name: Windows Qt Build & Smoke Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Qt 6 (MSVC 64-bit)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.2'
+          arch: 'win64_msvc2022_64'
+          cache: true
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Release Executable
+        run: cmake --build build --config Release --parallel
+
+      - name: Package Portable Bundle with windeployqt
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path portable | Out-Null
+          $exe = Get-ChildItem -Path build -Filter "AetherQtStudio.exe" -Recurse | Select-Object -First 1
+          Copy-Item $exe.FullName -Destination "portable/AetherQtStudio.exe"
+          windeployqt --release --no-translations "portable/AetherQtStudio.exe"
+
+      - name: Run GUI Smoke Test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "./portable/AetherQtStudio.exe" -ArgumentList "--smoke-test" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Smoke test exited with code $($p.ExitCode)" }
+
+      - name: Upload Portable Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AetherQtStudio-Windows-x64-Portable
+          path: portable/
